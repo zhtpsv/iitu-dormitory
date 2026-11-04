@@ -7,7 +7,6 @@ A web-based information system designed to automate student dormitory check-in, 
 The system is designed for implementation at International IT University (IITU) and other higher education institutions across Kazakhstan. Primary user roles include:
 * **Students:** Online application submission, interactive floor/room/bed selection, and maintenance request dispatching.
 * **Administration / Dorm Supervisors:** Real-time room inventory management, application approvals, analytics, and operational dashboards.
-* **Parents:** Real-time residency status monitoring and fee payments via a dedicated Parent Pass token.
 
 ### 2. Problem Statement
 * Over-reliance on manual paper forms and unintegrated Google Sheets.
@@ -29,7 +28,6 @@ The system is designed for implementation at International IT University (IITU) 
 An integrated web ecosystem that provides:
 * A student portal featuring an interactive floor plan and bed reservation engine.
 * An admin dashboard displaying occupancy analytics, debt tracking, and room status management.
-* SmartDorm Pass (QR code authentication) and an integrated Helpdesk system for maintenance requests.
 
 ## 🛠 Technology Stack
 * **Frontend:** React, TypeScript, React Router DOM
