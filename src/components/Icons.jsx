@@ -22,5 +22,3 @@ export const Camera = () => (<svg {...f} width="22" height="22"><path d="M9 3 7.
 export const StudentsIcon = () => (<svg {...f} width="22" height="22"><circle cx="9" cy="8" r="3.300" /><path d="M2.500 19.500c0-3.200 2.800-5 6.500-5s6.500 1.800 6.500 5h-13Z" /><circle cx="17" cy="9" r="2.500" /><path d="M16.500 14c3 0 5 1.500 5 4h-4c0-1.500-.4-2.800-1-4Z" /></svg>);
 export const TrendIcon = () => (<svg {...p} width="22" height="22"><path d="M3 3v18h18" /><path d="m7 15 4-5 3 3 5-6" /></svg>);
 export const ClockIcon = () => (<svg {...p} width="22" height="22"><path d="M3 12a9 9 0 1 0 3-6.700L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" /></svg>);
-export const Doc = () => (<svg {...f}><path d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm7 1.500V9h5.500L13 3.500ZM8 13h8v1.800H8V13Zm0 3.500h8v1.800H8v-1.800Z" /></svg>);
-export const Bed = () => (<svg {...f}><path d="M2 5h2v8h18v6h-2v-2H4v2H2V5Z" /><rect x="6" y="7" width="5" height="4" rx="1.500" /><path d="M13 8h5a4 4 0 0 1 4 4v1H13V8Z" /></svg>);
