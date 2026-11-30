@@ -28,65 +28,6 @@ import Students from "./pages/Students.jsx";
 import Messages from "./pages/Messages.jsx";
 import Notifications from "./pages/Notifications.jsx";
 
-export const INITIAL_TEAM = [
-  {
-    id: 1,
-    name: "Adil",
-    role: "Admin",
-    email: "adil@gmail.com",
-    color: "#2f7d4f",
-  },
-  {
-    id: 2,
-    name: "Nurbek",
-    role: "Admin",
-    email: "nurbek@gmail.com",
-    color: "#3b6ea5",
-  },
-  {
-    id: 3,
-    name: "Nika",
-    role: "Admin",
-    email: "nail@gmail.com",
-    color: "#c0577a",
-  },
-  {
-    id: 4,
-    name: "Igor",
-    role: "Admin",
-    email: "igor@gmail.com",
-    color: "#7a6a58",
-  },
-  {
-    id: 5,
-    name: "Anel",
-    role: "Admin",
-    email: "anny@gmail.com",
-    color: "#8a7f9c",
-  },
-  {
-    id: 6,
-    name: "Aneltwo",
-    role: "Admin",
-    email: "anel@gmail.com",
-    color: "#a0643c",
-  },
-  {
-    id: 7,
-    name: "Zhansaya",
-    role: "Admin",
-    email: "who@gmail.com",
-    color: "#2c5b6e",
-  },
-  {
-    id: 8,
-    name: "Damirlan",
-    role: "Admin",
-    email: "what@gmail.com",
-    color: "#b4566d",
-  },
-];
-
 function Protected({ authed, children }) {
   const loc = useLocation();
 
@@ -114,7 +55,6 @@ export default function App() {
   const [authed, setAuthed] = useState(false);
   const [role, setRole] = useState("student");
   const [loading, setLoading] = useState(true);
-  const [team, setTeam] = useState(INITIAL_TEAM);
 
   const login = (data) => {
     const { token, user } = data;
@@ -338,7 +278,7 @@ export default function App() {
           path="/team"
           element={
             role === "admin" ? (
-              <Team team={team} />
+              <Team />
             ) : (
               <Navigate to="/" replace />
             )
@@ -349,14 +289,18 @@ export default function App() {
           path="/team/new"
           element={
             role === "admin" ? (
-              <AddMember
-                onAdd={(member) =>
-                  setTeam((previous) => [
-                    ...previous,
-                    member,
-                  ])
-                }
-              />
+              <AddMember />
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
+        />
+
+        <Route
+          path="/team/:id/edit"
+          element={
+            role === "admin" ? (
+              <AddMember />
             ) : (
               <Navigate to="/" replace />
             )

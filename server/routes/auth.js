@@ -22,7 +22,10 @@ function publicUser(user) {
 
 function createToken(user) {
   return jwt.sign(
-    { id: user._id.toString() },
+    {
+      id: user._id.toString(),
+      version: user.tokenVersion ?? 0
+    },
     process.env.JWT_SECRET,
     { expiresIn: "7d" }
   );
@@ -133,6 +136,12 @@ router.post("/login", async (req, res) => {
     if (!user) {
       return res.status(401).json({
         message: "Invalid IIN or password"
+      });
+    }
+
+    if (user.isActive === false) {
+      return res.status(403).json({
+        message: "Your account has been deactivated"
       });
     }
 

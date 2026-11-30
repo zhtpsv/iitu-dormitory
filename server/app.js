@@ -13,8 +13,10 @@ import studentsRoutes from "./routes/students.js";
 import dashboardRoutes from "./routes/dashboard.js";
 import notificationRoutes from "./routes/notifications.js";
 import messageRoutes from "./routes/messages.js";
+import teamRoutes from "./routes/team.js";
 
 import Room from "./models/Room.js";
+import User from "./models/User.js";
 
 dotenv.config();
 
@@ -46,6 +48,7 @@ app.use("/api/students", studentsRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/messages", messageRoutes);
+app.use("/api/team", teamRoutes);
 
 if (!process.env.JWT_SECRET) {
   throw new Error("JWT_SECRET is missing");
@@ -54,6 +57,7 @@ if (!process.env.JWT_SECRET) {
 await connectDB();
 
 await Room.init();
+await User.init();
 
 app.listen(PORT, () => {
   console.log(

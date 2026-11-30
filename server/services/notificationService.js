@@ -32,7 +32,8 @@ export async function notifyAdmins(
 ) {
   try {
     const admins = await User.find({
-      role: "admin"
+      role: "admin",
+      isActive: { $ne: false }
     }).select("_id").lean();
 
     if (!admins.length) return;

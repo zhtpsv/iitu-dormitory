@@ -31,6 +31,7 @@ async function getContact(req, id) {
 router.get("/contacts", async (req, res) => {
   try {
     const contacts = await User.find({
+      isActive: { $ne: false },
       role: req.user.role === "admin"
         ? "student"
         : "admin"
@@ -199,6 +200,19 @@ router.post("/", async (req, res) => {
       req,
       recipient
     );
+
+    if (contact) {
+      const activeContact = await User.exists({
+        _id: contact._id,
+        isActive: { $ne: false }
+      });
+
+      if (!activeContact) {
+        return res.status(403).json({
+          message: "This contact is inactive"
+        });
+      }
+    }
 
     if (!contact) {
       return res.status(404).json({

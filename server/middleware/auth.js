@@ -16,7 +16,9 @@ export const protect = async (req, res, next) => {
     const decoded = jwt.verify(
       token,
       process.env.JWT_SECRET,
-      { algorithms: ["HS256"] }
+      {
+        algorithms: ["HS256"]
+      }
     );
 
     const user = await User.findById(
@@ -29,7 +31,23 @@ export const protect = async (req, res, next) => {
       });
     }
 
+    if (user.isActive === false) {
+      return res.status(403).json({
+        message: "Your account has been deactivated"
+      });
+    }
+
+    if (
+      (decoded.version ?? 0) !==
+      (user.tokenVersion ?? 0)
+    ) {
+      return res.status(401).json({
+        message: "Session expired. Please log in again."
+      });
+    }
+
     req.user = user;
+
     next();
 
   } catch {
