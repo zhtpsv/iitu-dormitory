@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 
-const STORAGE_KEY = "iitu_dormitory_applications";
-const API_URL = "http://localhost:3001/api/analyze-document";
+const API_URL = `${import.meta.env.VITE_API_URL || "http://localhost:5001/api"}/applications`;
 
 const CATEGORIES = [
   ["none", "No preferential category"],
@@ -36,15 +35,6 @@ const labelStyle = { display: "flex", flexDirection: "column", gap: 7, fontWeigh
 
 function getCategoryLabel(value) {
   return CATEGORIES.find(([key]) => key === value)?.[1] ?? "Not specified";
-}
-
-function readApplications() {
-  try {
-    const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(value) ? value : [];
-  } catch {
-    return [];
-  }
 }
 
 function element(tag, value = "", styles = {}) {
@@ -192,7 +182,9 @@ function ResultList({ title, items }) {
 }
 
 export default function DormitoryApplication() {
-  const [form, setForm] = useState(INITIAL_FORM);
+  const [form, setForm] = useState(() => {
+    try { const user = JSON.parse(localStorage.getItem("iitu_user") || "{}"); return {...INITIAL_FORM, fullName:user.fullName || user.name || "", email:user.email || ""}; } catch { return INITIAL_FORM; }
+  });
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
@@ -239,34 +231,12 @@ export default function DormitoryApplication() {
     setLoading(true);
     setMessage(needsDocument ? "Gemini AI is analyzing your document..." : "Saving application...");
     try {
-      let aiResult = null;
-      if (needsDocument) {
-        const payload = new FormData();
-        payload.append("document", file);
-        payload.append("applicationData", JSON.stringify({
-          ...form, categoryLabel: getCategoryLabel(form.category),
-        }));
-        const response = await fetch(API_URL, { method: "POST", body: payload });
-        const data = await response.json().catch(() => null);
-        if (!response.ok || !data?.success) {
-          throw new Error(data?.error || `Gemini server returned HTTP ${response.status}`);
-        }
-        if (!data.result || typeof data.result !== "object") {
-          throw new Error("Gemini result is missing.");
-        }
-        aiResult = data.result;
-      }
-
-      const application = {
-        ...form,
-        id: crypto.randomUUID(),
-        documentName: needsDocument ? file.name : null,
-        status: "Pending",
-        aiStatus: needsDocument ? (aiResult.status || "Manual review") : "Not required",
-        aiResult,
-        createdAt: new Date().toISOString(),
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([application, ...readApplications()]));
+      const payload = new FormData();
+      for (const [key, value] of Object.entries(form)) payload.append(key, value);
+      if (needsDocument) payload.append("document", file);
+      const response = await fetch(API_URL, {method:"POST", headers:{Authorization:`Bearer ${localStorage.getItem("iitu_token")}`}, body:payload});
+      const application = await response.json();
+      if (!response.ok) throw new Error(application.message || "Application submission failed.");
       window.dispatchEvent(new Event("applications-updated"));
       setSaved(application);
       setMessage(needsDocument ? "AI screening completed. Application saved for administrator review." : "Application saved for administrator review.");
@@ -296,7 +266,7 @@ export default function DormitoryApplication() {
         <form onSubmit={submit}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 18 }}>
             <label style={labelStyle}>Full Name
-              <input required disabled={loading} style={inputStyle} value={form.fullName}
+              <input required disabled={loading} style={inputStyle} readOnly value={form.fullName}
                 onChange={(e) => update("fullName", e.target.value)} placeholder="Aliya Testova" />
             </label>
             <label style={labelStyle}>Student ID
@@ -304,7 +274,7 @@ export default function DormitoryApplication() {
                 onChange={(e) => update("studentId", e.target.value)} placeholder="TEST-2026-001" />
             </label>
             <label style={labelStyle}>Email
-              <input required type="email" disabled={loading} style={inputStyle} value={form.email}
+              <input required type="email" disabled={loading} style={inputStyle} readOnly value={form.email}
                 onChange={(e) => update("email", e.target.value)} placeholder="student@example.com" />
             </label>
             <label style={labelStyle}>Course
