@@ -2,6 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import mongoose from 'mongoose';
 import Application from '../models/Application.js';
+import {notifyAdmins, notifyUser} from '../services/notificationService.js';
 import {protect, adminOnly} from '../middleware/auth.js';
 const router=express.Router();
 const studentOnly=(req,res,next)=>req.user.role==='student'?next():res.status(403).json({message:'Student access required'});
@@ -29,11 +30,25 @@ router.post('/',studentOnly,(req,res,next)=>upload.single('document')(req,res,er
       data.aiResult={...result.result,requiresHumanReview:true};
       data.aiStatus=typeof result.result.status==='string'?result.result.status:'Manual review';
     }
-    res.status(201).json(await Application.create(data));
+    const application = await Application.create(data);
+    await notifyAdmins(
+      "New dormitory application",
+      `${req.user.fullName} submitted an application.`,
+      "application",
+      "/applications"
+    );
+    res.status(201).json(application);
   }catch(err){console.error('Application submission:',err.message);res.status(500).json({message:'Application submission failed. Check backend logs.'});}
 });
 router.get('/my',studentOnly,async(req,res)=>{try{res.json(await Application.find({owner:req.user._id}).sort({createdAt:-1}));}catch{res.status(500).json({message:'Cannot load applications'});}});
 router.get('/',adminOnly,async(req,res)=>{try{res.json(await Application.find().sort({createdAt:-1}));}catch{res.status(500).json({message:'Cannot load applications'});}});
 router.get('/:id',async(req,res)=>{try{if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({message:'Invalid ID'});const item=await Application.findOne({_id:req.params.id,...(req.user.role==='admin'?{}:{owner:req.user._id})});if(!item)return res.status(404).json({message:'Application not found'});res.json(item);}catch{res.status(500).json({message:'Cannot load application'});}});
-router.patch('/:id/status',adminOnly,async(req,res)=>{try{if(!mongoose.isValidObjectId(req.params.id)||!['Pending','Under review','Approved','Rejected'].includes(req.body.status))return res.status(400).json({message:'Invalid ID or status'});const item=await Application.findByIdAndUpdate(req.params.id,{$set:{status:req.body.status}},{new:true,runValidators:true});if(!item)return res.status(404).json({message:'Application not found'});res.json(item);}catch{res.status(500).json({message:'Cannot update application'});}});
+router.patch('/:id/status',adminOnly,async(req,res)=>{try{if(!mongoose.isValidObjectId(req.params.id)||!['Pending','Under review','Approved','Rejected'].includes(req.body.status))return res.status(400).json({message:'Invalid ID or status'});const item=await Application.findByIdAndUpdate(req.params.id,{$set:{status:req.body.status}},{new:true,runValidators:true});if(!item)return res.status(404).json({message:'Application not found'});await notifyUser(
+      item.owner,
+      "Application updated",
+      `Your application status is now ${item.status}.`,
+      "application",
+      "/"
+    );
+    res.json(item);}catch{res.status(500).json({message:'Cannot update application'});}});
 export default router;

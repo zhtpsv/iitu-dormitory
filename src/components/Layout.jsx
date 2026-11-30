@@ -1,6 +1,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, Link } from "react-router-dom";
+import { api } from "../services/api.js";
 
 import {
   Bell,
@@ -55,6 +56,11 @@ const items = [
   { to: "/applications", icon: <Layers />, title: "Applications", adminOnly: true },
   { gap: true },
   {
+    to: "/notifications",
+    icon: <Bell />,
+    title: "Notifications"
+  },
+  {
     to: "/messages",
     icon: <Chat />,
     title: "Messages"
@@ -89,20 +95,69 @@ export default function Layout({ onLogout, role }) {
     catch { return { name: role === "admin" ? "Administrator" : "Student", email: "" }; }
   });
   const [draft, setDraft] = useState(profile);
-  const [applications, setApplications] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  const [notificationError, setNotificationError] = useState("");
   const panelRef = useRef(null);
-  const loadApplications = () => {
+
+  const loadNotifications = async () => {
     try {
-      const data = JSON.parse(localStorage.getItem("iitu_dormitory_applications") || "[]");
-      setApplications(Array.isArray(data) ? data : []);
-    } catch { setApplications([]); }
+      const [data, messages] = await Promise.all([
+        api("/notifications"),
+        api("/messages/unread")
+      ]);
+
+      setNotifications(data.notifications);
+      setUnreadCount(data.unreadCount);
+      setUnreadMessages(messages.count);
+      setNotificationError("");
+    } catch (error) {
+      setNotificationError(error.message);
+    }
   };
+
+  const markAllRead = async () => {
+    try {
+      await api("/notifications/read-all", {
+        method: "PATCH"
+      });
+      await loadNotifications();
+    } catch (error) {
+      setNotificationError(error.message);
+    }
+  };
+
+  const markRead = async id => {
+    try {
+      await api(`/notifications/${id}/read`, {
+        method: "PATCH"
+      });
+      await loadNotifications();
+    } catch (error) {
+      setNotificationError(error.message);
+    }
+  };
+
   useEffect(() => {
-    loadApplications();
-    window.addEventListener("applications-updated", loadApplications);
-    window.addEventListener("storage", loadApplications);
-    return () => { window.removeEventListener("applications-updated", loadApplications); window.removeEventListener("storage", loadApplications); };
+    loadNotifications();
+
+    const timer = setInterval(loadNotifications, 5000);
+
+    window.addEventListener(
+      "notifications-updated",
+      loadNotifications
+    );
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener(
+        "notifications-updated",
+        loadNotifications
+      );
+    };
   }, []);
+
   useEffect(() => {
     const close = (event) => {
       if (event.key === "Escape") setPanel(null);
@@ -159,6 +214,20 @@ export default function Layout({ onLogout, role }) {
               }
             >
               {item.icon}
+              {item.to === "/messages" && unreadMessages > 0 && (
+                <span style={{
+                  position: "absolute",
+                  top: 2,
+                  right: 2,
+                  background: "#267453",
+                  color: "#fff",
+                  fontSize: 10,
+                  padding: "2px 5px",
+                  borderRadius: 10
+                }}>
+                  {Math.min(unreadMessages, 99)}
+                </span>
+              )}
               <span className="nav-tooltip" aria-hidden="true">{item.title}</span>
             </NavLink>
           )
@@ -185,23 +254,70 @@ export default function Layout({ onLogout, role }) {
 
           <div className="top-right" ref={panelRef}>
             <div className="header-popover-anchor">
-              <button type="button" className="header-icon-button" aria-label="Notifications" aria-expanded={panel === "notifications"} onClick={() => { loadApplications(); setPanel(panel === "notifications" ? null : "notifications"); }}>
+              <button type="button" className="header-icon-button" aria-label="Notifications" aria-expanded={panel === "notifications"} onClick={() => { loadNotifications(); setPanel(panel === "notifications" ? null : "notifications"); }}>
                 <Bell />
-                {applications.length > 0 && <span className="notification-count">{Math.min(applications.length, 99)}</span>}
+                {unreadCount > 0 && <span className="notification-count">{Math.min(unreadCount, 99)}</span>}
               </button>
               {panel === "notifications" && (
                 <div className="header-dropdown notification-dropdown" role="region" aria-label="Notifications">
-                  <div className="dropdown-heading"><strong>Notifications</strong><span>{applications.length} applications</span></div>
-                  <div className="notification-list">
-                    {applications.length === 0 ? <p className="empty-notifications">No notifications yet. Submitted dormitory applications will appear here.</p> :
-                      [...applications].reverse().slice(0, 12).map((app, index) => (
-                        <div className="notification-entry" key={app.id || index}>
-                          <strong>Application {app.status || "Pending"}</strong>
-                          <span>{app.fullName || "Student"} · {app.category === "none" ? "Regular application" : "Priority application"}</span>
-                          <small>{app.createdAt ? new Date(app.createdAt).toLocaleString() : "Recently submitted"}</small>
-                        </div>
-                      ))}
+                  <div className="dropdown-heading">
+                    <strong>Notifications</strong>
+                    <span>{unreadCount} unread</span>
                   </div>
+
+                  {notificationError && (
+                    <p role="alert">{notificationError}</p>
+                  )}
+
+                  <button
+                    className="dropdown-action"
+                    type="button"
+                    onClick={markAllRead}
+                    disabled={!unreadCount}
+                  >
+                    Mark all as read
+                  </button>
+
+                  <div className="notification-list">
+
+                    {!notifications.length ? (
+                      <p className="empty-notifications">
+                        No notifications yet.
+                      </p>
+                    ) : notifications.slice(0, 8).map(item => (
+                      <Link
+                        key={item._id}
+                        to={item.link}
+                        className="notification-entry"
+                        onClick={() => {
+                          markRead(item._id);
+                          setPanel(null);
+                        }}
+                        style={{
+                          textDecoration: "none",
+                          color: "inherit",
+                          background: item.read
+                            ? "transparent"
+                            : "#edf7f0"
+                        }}
+                      >
+                        <strong>{item.title}</strong>
+                        <span>{item.message}</span>
+                        <small>
+                          {new Date(item.createdAt).toLocaleString()}
+                        </small>
+                      </Link>
+                    ))}
+
+                  </div>
+
+                  <Link
+                    to="/notifications"
+                    className="dropdown-action"
+                    onClick={() => setPanel(null)}
+                  >
+                    View all notifications
+                  </Link>
                 </div>
               )}
             </div>

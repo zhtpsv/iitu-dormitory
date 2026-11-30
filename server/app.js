@@ -10,6 +10,9 @@ import roomsRoutes from "./routes/rooms.js";
 import roommateRoutes from "./routes/roommates.js";
 import complaintsRoutes from "./routes/complaints.js";
 import studentsRoutes from "./routes/students.js";
+import dashboardRoutes from "./routes/dashboard.js";
+import notificationRoutes from "./routes/notifications.js";
+import messageRoutes from "./routes/messages.js";
 
 import Room from "./models/Room.js";
 
@@ -35,19 +38,14 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
-
-app.use(
-  "/api/applications",
-  applicationsRoutes
-);
-
+app.use("/api/applications", applicationsRoutes);
 app.use("/api/rooms", roomsRoutes);
-
 app.use("/api/roommates", roommateRoutes);
-
 app.use("/api/complaints", complaintsRoutes);
-
 app.use("/api/students", studentsRoutes);
+app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/messages", messageRoutes);
 
 if (!process.env.JWT_SECRET) {
   throw new Error("JWT_SECRET is missing");

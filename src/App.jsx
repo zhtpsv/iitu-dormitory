@@ -25,6 +25,8 @@ import Payments from "./pages/Payments.jsx";
 import Complaints from "./pages/Complaints.jsx";
 import DormitoryApplication from "./pages/DormitoryApplication.jsx";
 import Students from "./pages/Students.jsx";
+import Messages from "./pages/Messages.jsx";
+import Notifications from "./pages/Notifications.jsx";
 
 export const INITIAL_TEAM = [
   {
@@ -307,8 +309,13 @@ export default function App() {
         <Route
           path="/messages"
           element={
-            <Placeholder title="Messages" />
+            <Messages />
           }
+        />
+
+        <Route
+          path="/notifications"
+          element={<Notifications />}
         />
 
         <Route

@@ -2,6 +2,7 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import { notifyAdmins } from "../services/notificationService.js";
 import { protect } from "../middleware/auth.js";
 
 const router = express.Router();
@@ -87,6 +88,13 @@ router.post("/register", async (req, res) => {
       password: hashedPassword,
       role: "student"
     });
+
+    await notifyAdmins(
+      "New student registered",
+      `${user.fullName} registered in the dormitory system.`,
+      "registration",
+      "/students"
+    );
 
     res.status(201).json({
       token: createToken(user),

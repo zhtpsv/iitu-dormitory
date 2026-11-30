@@ -2,6 +2,7 @@
 import express from "express";
 import mongoose from "mongoose";
 import Room from "../models/Room.js";
+import { notifyUser } from "../services/notificationService.js";
 import Application from "../models/Application.js";
 import { protect, adminOnly } from "../middleware/auth.js";
 
@@ -235,6 +236,14 @@ router.post("/:id/assign", adminOnly, async (req, res) => {
       });
     }
 
+    await notifyUser(
+      studentId,
+      "Room assigned",
+      `You have been assigned to House ${room.house}, Room ${room.number}.`,
+      "room",
+      "/rooms"
+    );
+
     res.json(room);
 
   } catch (error) {
@@ -261,8 +270,11 @@ router.delete(
         });
       }
 
-      const room = await Room.findByIdAndUpdate(
-        req.params.id,
+      const room = await Room.findOneAndUpdate(
+        {
+          _id: req.params.id,
+          residents: req.params.studentId
+        },
         {
           $pull: {
             residents: req.params.studentId
@@ -276,6 +288,14 @@ router.delete(
           message: "Room not found"
         });
       }
+
+      await notifyUser(
+        req.params.studentId,
+        "Accommodation updated",
+        `Your assignment to Room ${room.number} has been removed.`,
+        "room",
+        "/rooms"
+      );
 
       res.json(room);
 

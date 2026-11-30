@@ -2,6 +2,7 @@ import express from "express";
 import mongoose from "mongoose";
 
 import Complaint from "../models/Complaint.js";
+import { notifyAdmins, notifyUser } from "../services/notificationService.js";
 import {
   protect,
   adminOnly
@@ -69,6 +70,13 @@ router.post("/", async (req, res) => {
       description: description.trim(),
       status: "Pending"
     });
+
+    await notifyAdmins(
+      "New complaint",
+      `${req.user.fullName} submitted a complaint.`,
+      "complaint",
+      "/complaints"
+    );
 
     res.status(201).json(complaint);
 
@@ -171,6 +179,14 @@ router.patch(
           message: "Complaint not found"
         });
       }
+
+      await notifyUser(
+        complaint.owner,
+        "Complaint updated",
+        `Your complaint status is now ${complaint.status}.`,
+        "complaint",
+        "/complaints"
+      );
 
       res.json(complaint);
 

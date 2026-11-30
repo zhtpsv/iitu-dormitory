@@ -1,110 +1,473 @@
-import React, { useMemo } from 'react';
-import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceDot } from 'recharts';
-import { ClockIcon, StudentsIcon, TrendIcon } from '../components/Icons.jsx';
+import React, {
+  useEffect,
+  useState
+} from "react";
 
-function seeded(seed) {
-  let s = seed;
-  return () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+import { Link } from "react-router-dom";
+
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  Pie,
+  PieChart,
+  Cell,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+  Legend
+} from "recharts";
+
+import { api } from "../services/api.js";
+
+const COLORS = [
+  "#e5b65c",
+  "#719bba",
+  "#267453",
+  "#d47777"
+];
+
+const gridStyle = {
+  display: "grid",
+  gridTemplateColumns:
+    "repeat(auto-fit, minmax(180px, 1fr))",
+  gap: 18,
+  marginBottom: 24
+};
+
+function StatCard({ label, value }) {
+  return (
+    <div className="workspace-card">
+      <span
+        style={{
+          fontSize: 12,
+          fontWeight: 700,
+          color: "#267453",
+          textTransform: "uppercase"
+        }}
+      >
+        {label}
+      </span>
+
+      <h2
+        style={{
+          fontSize: 30,
+          marginTop: 12
+        }}
+      >
+        {value}
+      </h2>
+    </div>
+  );
 }
 
-function useSalesData() {
-  return useMemo(() => {
-    const r = seeded(42);
-    const out = [];
-    let v = 20;
-    for (let i = 0; i <= 60; i++) {
-      v = Math.max(20, Math.min(70, v + (r() - 0.48) * 9));
-      out.push({ x: 5 + i, k: `${5 + i}k`, v: Math.round(v * 10) / 10 });
-    }
-    out[16].v = 86; // peak ~21k
-    out[30].v = 62;
-    out[35].v = 24;
-    out[37].v = 27;
-    out[36].v = 31;
-    out[42].v = 43;
-    out[41].v = 72;
-    return out;
-  }, []);
-}
-
-const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-const MonthSelect = () => (
-  <select className="select" defaultValue="October">
-    {months.map((m) => <option key={m}>{m}</option>)}
-  </select>
-);
-
-const revenue = [
-  [5, 20, 20], [8, 55, 28], [10, 70, 33], [12, 50, 32], [15, 33, 28], [18, 30, 30], [20, 33, 32], [23, 47, 48],
-  [25, 52, 55], [27, 50, 33], [29, 47, 34], [31, 30, 55], [33, 25, 80], [35, 30, 90], [37, 45, 65], [40, 58, 40],
-  [42, 42, 52], [45, 30, 66], [47, 28, 40], [50, 36, 36], [52, 55, 50], [55, 90, 58], [57, 80, 55], [60, 20, 20],
-].map(([x, s, p]) => ({ x, label: `${x}k`, Sales: s, Profit: p }));
-
-export default function Dashboard() {
-  const sales = useSalesData();
-  const peak = sales[16];
+function StatusChart({ title, data }) {
+  const total = data.reduce(
+    (sum, item) => sum + item.value,
+    0
+  );
 
   return (
-    <>
-      <h1 className="title">Dashboard</h1>
-
-      <div className="stats">
-        <div className="stat"><small>Total Student</small><b>2,100</b>
-          <span className="ico" style={{ background: '#e4e3ff', color: '#8280ff' }}><StudentsIcon /></span></div>
-        <div className="stat"><small>Total Sales</small><b>$89,000</b>
-          <span className="ico" style={{ background: '#d9f7e8', color: '#4ad991' }}><TrendIcon /></span></div>
-        <div className="stat"><small>Total Complains</small><b>2040</b>
-          <span className="ico" style={{ background: '#ffded1', color: '#ff9066' }}><ClockIcon /></span></div>
+    <section className="card">
+      <div className="card-head">
+        <h2>{title}</h2>
       </div>
 
-      <div className="card">
-        <div className="card-head"><h2>Sales Details</h2><MonthSelect /></div>
-        <div style={{ height: 250 }}>
-          <ResponsiveContainer>
-            <AreaChart data={sales} margin={{ top: 28, right: 6, left: 0, bottom: 0 }}>
-              <defs>
-                <linearGradient id="sg" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor="#4379ee" stopOpacity={0.25} />
-                  <stop offset="1" stopColor="#4379ee" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid vertical={false} stroke="#eceef3" />
-              <XAxis dataKey="x" ticks={[5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]} tickFormatter={(v) => `${v}k`} tick={{ fontSize: 9, fill: '#aaa' }} axisLine={false} tickLine={false} />
-              <YAxis domain={[20, 100]} ticks={[20, 40, 60, 80, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 9, fill: '#aaa' }} axisLine={false} tickLine={false} width={36} />
-              <Tooltip formatter={(v) => [`${v}`, 'Sales']} labelFormatter={(l) => `${l}k`} contentStyle={{ fontSize: 11 }} />
-              <Area type="linear" dataKey="v" stroke="#4379ee" strokeWidth={1.200} fill="url(#sg)" dot={false} activeDot={{ r: 4 }} />
-              <ReferenceDot x={peak.x} y={peak.v} r={3.5} fill="#4379ee" stroke="#4379ee"
-                label={({ viewBox }) => (
-                  <g>
-                    <rect x={viewBox.x - 30} y={viewBox.y - 28} width={60} height={16} rx={3} fill="#4379ee" />
-                    <text x={viewBox.x} y={viewBox.y - 17} textAnchor="middle" fill="#fff" fontSize={9} fontWeight={700}>64,3664.77</text>
-                  </g>
-                )} />
-            </AreaChart>
+      {total === 0 ? (
+        <p>No data available yet.</p>
+      ) : (
+        <div style={{ height: 260 }}>
+          <ResponsiveContainer
+            width="100%"
+            height="100%"
+          >
+            <PieChart>
+              <Pie
+                data={data}
+                dataKey="value"
+                nameKey="name"
+                innerRadius={55}
+                outerRadius={85}
+                paddingAngle={2}
+              >
+                {data.map((item, index) => (
+                  <Cell
+                    key={item.name}
+                    fill={COLORS[index % COLORS.length]}
+                  />
+                ))}
+              </Pie>
+
+              <Tooltip />
+              <Legend />
+            </PieChart>
           </ResponsiveContainer>
         </div>
+      )}
+    </section>
+  );
+}
+
+export default function Dashboard() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    let busy = false;
+
+    const load = async () => {
+      if (busy) return;
+
+      busy = true;
+
+      try {
+        const result = await api("/dashboard/admin");
+
+        if (active) {
+          setData(result);
+          setError("");
+        }
+
+      } catch (err) {
+        if (active) setError(err.message);
+
+      } finally {
+        busy = false;
+        if (active) setLoading(false);
+      }
+    };
+
+    load();
+
+    const timer = setInterval(load, 15000);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [refresh]);
+
+  const stats = data?.statistics;
+
+  const cards = stats ? [
+    ["Total students", stats.totalStudents],
+    ["Total applications", stats.totalApplications],
+    ["Pending review", stats.pendingApplications],
+    ["Approved applications", stats.approvedApplications],
+    ["Total rooms", stats.totalRooms],
+    ["Occupied beds", stats.occupiedBeds],
+    ["Available beds", stats.availableBeds],
+    ["Total complaints", stats.totalComplaints],
+    ["Open complaints", stats.openComplaints],
+    ["Resolved complaints", stats.resolvedComplaints]
+  ] : [];
+
+  return (
+    <div className="workspace-page">
+
+      <div className="workspace-hero">
+        <div>
+          <span className="workspace-kicker">
+            ADMIN WORKSPACE
+          </span>
+
+          <h1>Dashboard Overview</h1>
+
+          <p>
+            Monitor dormitory occupancy,
+            student applications and complaints.
+          </p>
+        </div>
+
+        <button
+          className="btn-soft"
+          onClick={() => setRefresh(v => v + 1)}
+        >
+          Refresh statistics
+        </button>
       </div>
 
-      <div className="card">
-        <div className="card-head"><h2>Revenue</h2><MonthSelect /></div>
-        <div style={{ height: 250 }}>
-          <ResponsiveContainer>
-            <AreaChart data={revenue} margin={{ top: 10, right: 6, left: 0, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="#eceef3" />
-              <XAxis dataKey="x" ticks={[5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]} tickFormatter={(v) => `${v}k`} tick={{ fontSize: 9, fill: '#aaa' }} axisLine={false} tickLine={false} />
-              <YAxis domain={[20, 100]} ticks={[20, 40, 60, 80, 100]} tick={{ fontSize: 9, fill: '#aaa' }} axisLine={false} tickLine={false} width={28} />
-              <Tooltip contentStyle={{ fontSize: 11 }} />
-              <Area type="monotone" dataKey="Sales" stroke="none" fill="#d7a8ff" fillOpacity={0.75} />
-              <Area type="monotone" dataKey="Profit" stroke="none" fill="#ff9a73" fillOpacity={0.85} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-        <div className="legend">
-          <span><i style={{ background: '#d7a8ff' }} />Sales</span>
-          <span><i style={{ background: '#ff9a73' }} />Profit</span>
-        </div>
-      </div>
-    </>
+      {error && (
+        <p role="alert" style={{ color: "#b91c1c" }}>
+          {error}
+        </p>
+      )}
+
+      {loading && <p>Loading statistics...</p>}
+
+      {stats && (
+        <>
+          <div style={gridStyle}>
+            {cards.map(([label, value]) => (
+              <StatCard
+                key={label}
+                label={label}
+                value={value}
+              />
+            ))}
+          </div>
+
+          <section className="workspace-card workspace-wide">
+
+            <h2>Dormitory occupancy</h2>
+
+            <p>
+              {stats.occupiedBeds} of {stats.totalBeds}
+              {" "}beds occupied
+            </p>
+
+            <div
+              style={{
+                height: 14,
+                background: "#e4ebe6",
+                borderRadius: 20,
+                overflow: "hidden",
+                margin: "20px 0"
+              }}
+            >
+              <div
+                style={{
+                  width: `${stats.occupancyRate}%`,
+                  height: "100%",
+                  background: "#267453",
+                  borderRadius: 20
+                }}
+              />
+            </div>
+
+            <strong>
+              {stats.occupancyRate}% occupancy
+            </strong>
+
+          </section>
+
+          <section className="card">
+
+            <div className="card-head">
+              <h2>Monthly activity</h2>
+              <span>Last 6 months</span>
+            </div>
+
+            <div style={{ height: 300 }}>
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+              >
+                <AreaChart data={data.monthlyActivity}>
+
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                  />
+
+                  <XAxis dataKey="month" />
+
+                  <YAxis allowDecimals={false} />
+
+                  <Tooltip />
+                  <Legend />
+
+                  <Area
+                    type="monotone"
+                    dataKey="students"
+                    name="New students"
+                    stroke="#267453"
+                    fill="#dcefe4"
+                  />
+
+                  <Area
+                    type="monotone"
+                    dataKey="applications"
+                    name="Applications"
+                    stroke="#4379ee"
+                    fill="#dce7ff"
+                  />
+
+                  <Area
+                    type="monotone"
+                    dataKey="complaints"
+                    name="Complaints"
+                    stroke="#d5a34e"
+                    fill="#fff1d6"
+                  />
+
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+
+          </section>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns:
+                "repeat(auto-fit, minmax(280px, 1fr))",
+              gap: 20
+            }}
+          >
+            <StatusChart
+              title="Application statistics"
+              data={data.applicationStatuses}
+            />
+
+            <StatusChart
+              title="Complaint statistics"
+              data={data.complaintStatuses}
+            />
+          </div>
+
+          <section className="card">
+
+            <div className="card-head">
+              <h2>Occupancy by student house</h2>
+            </div>
+
+            <div style={{ height: 280 }}>
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+              >
+                <BarChart data={data.houses}>
+
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                  />
+
+                  <XAxis dataKey="name" />
+                  <YAxis allowDecimals={false} />
+
+                  <Tooltip />
+                  <Legend />
+
+                  <Bar
+                    dataKey="occupied"
+                    name="Occupied beds"
+                    stackId="beds"
+                    fill="#267453"
+                  />
+
+                  <Bar
+                    dataKey="available"
+                    name="Available beds"
+                    stackId="beds"
+                    fill="#cde5d6"
+                  />
+
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+          </section>
+
+          <section className="workspace-card workspace-wide">
+
+            <div className="card-head">
+              <h2>Recent applications</h2>
+              <Link to="/applications">View all →</Link>
+            </div>
+
+            {data.recentApplications.length ? (
+              <div className="workspace-table-wrap">
+                <table className="workspace-table">
+
+                  <thead>
+                    <tr>
+                      <th>Student</th>
+                      <th>Category</th>
+                      <th>Status</th>
+                      <th>Submitted</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {data.recentApplications.map(a => (
+                      <tr key={a._id}>
+                        <td>{a.fullName}</td>
+                        <td>{a.category}</td>
+
+                        <td>
+                          <span className="workspace-status">
+                            {a.status}
+                          </span>
+                        </td>
+
+                        <td>
+                          {new Date(a.createdAt)
+                            .toLocaleDateString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+
+                </table>
+              </div>
+            ) : (
+              <p>No applications yet.</p>
+            )}
+
+          </section>
+
+          <section className="workspace-card workspace-wide">
+
+            <div className="card-head">
+              <h2>Recent complaints</h2>
+              <Link to="/complaints">View all →</Link>
+            </div>
+
+            {data.recentComplaints.length ? (
+              <div className="workspace-table-wrap">
+
+                <table className="workspace-table">
+
+                  <thead>
+                    <tr>
+                      <th>Student</th>
+                      <th>Subject</th>
+                      <th>Status</th>
+                      <th>Created</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {data.recentComplaints.map(c => (
+                      <tr key={c._id}>
+                        <td>{c.author}</td>
+                        <td>{c.subject}</td>
+
+                        <td>
+                          <span className="workspace-status">
+                            {c.status}
+                          </span>
+                        </td>
+
+                        <td>
+                          {new Date(c.createdAt)
+                            .toLocaleDateString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+
+                </table>
+
+              </div>
+            ) : (
+              <p>No complaints yet.</p>
+            )}
+
+          </section>
+
+        </>
+      )}
+
+    </div>
   );
 }
