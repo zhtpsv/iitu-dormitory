@@ -137,3 +137,7 @@ dist
 
 # macOS files
 .DS_Store
+
+ml/.venv/
+__pycache__/
+*.pyc

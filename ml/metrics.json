@@ -1,0 +1,20 @@
+{
+    "dataset_type": "synthetic",
+    "dataset_size": 2000,
+    "training_size": 1645,
+    "testing_size": 355,
+    "selected_model": "Linear Regression",
+    "results": {
+        "Linear Regression": {
+            "CV_RMSE": 3.3445
+        },
+        "Random Forest": {
+            "CV_RMSE": 6.4121
+        }
+    },
+    "test_metrics": {
+        "MAE": 2.6333,
+        "RMSE": 3.3878,
+        "R2": 0.9749
+    }
+}

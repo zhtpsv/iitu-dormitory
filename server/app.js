@@ -22,11 +22,18 @@ dotenv.config();
 
 const app = express();
 
-const PORT = process.env.BACKEND_PORT || 5001;
+const PORT = Number(process.env.BACKEND_PORT || 5001);
+
+if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+  throw new Error("Invalid BACKEND_PORT in .env");
+}
 
 app.use(
   cors({
-    origin: "http://localhost:5173"
+    origin: [
+      "http://localhost:5173",
+      "http://127.0.0.1:5173"
+    ]
   })
 );
 
@@ -59,8 +66,18 @@ await connectDB();
 await Room.init();
 await User.init();
 
-app.listen(PORT, () => {
-  console.log(
-    `Backend running on http://localhost:${PORT}`
-  );
+const server = app.listen(PORT, "127.0.0.1", () => {
+  console.log("Backend started successfully");
+  console.log("Backend URL: http://127.0.0.1:" + PORT);
+  console.log("Server address:", server.address());
+  console.log("Process ID:", process.pid);
+});
+
+server.on("error", (error) => {
+  console.error("SERVER ERROR:", error);
+  process.exit(1);
+});
+
+server.on("close", () => {
+  console.log("SERVER CLOSED");
 });
