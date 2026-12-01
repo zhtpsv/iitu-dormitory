@@ -22,6 +22,8 @@ import AddMember from "./pages/AddMember.jsx";
 import Placeholder from "./pages/Placeholder.jsx";
 import AIAgent from "./pages/AIAgent.jsx";
 import Payments from "./pages/Payments.jsx";
+import PaymentSuccess from "./pages/PaymentSuccess.jsx";
+import PaymentCancel from "./pages/PaymentCancel.jsx";
 import Complaints from "./pages/Complaints.jsx";
 import DormitoryApplication from "./pages/DormitoryApplication.jsx";
 import Students from "./pages/Students.jsx";
@@ -243,7 +245,25 @@ export default function App() {
 
         <Route
           path="/payments"
-          element={<Payments />}
+          element={<Payments role={role} />}
+        />
+
+        <Route
+          path="/payments/success"
+          element={
+            role === "student"
+              ? <PaymentSuccess />
+              : <Navigate to="/payments" replace />
+          }
+        />
+
+        <Route
+          path="/payments/cancel"
+          element={
+            role === "student"
+              ? <PaymentCancel />
+              : <Navigate to="/payments" replace />
+          }
         />
 
         <Route

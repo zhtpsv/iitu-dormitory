@@ -14,6 +14,8 @@ import dashboardRoutes from "./routes/dashboard.js";
 import notificationRoutes from "./routes/notifications.js";
 import messageRoutes from "./routes/messages.js";
 import teamRoutes from "./routes/team.js";
+import paymentRoutes, { stripeWebhook } from "./routes/payments.js";
+import Payment from "./models/Payment.js";
 
 import Room from "./models/Room.js";
 import User from "./models/User.js";
@@ -37,6 +39,8 @@ app.use(
   })
 );
 
+app.post("/api/payments/webhook", express.raw({ type: "application/json" }), stripeWebhook);
+
 app.use(express.json());
 
 app.get("/", (req, res) => {
@@ -56,6 +60,7 @@ app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/messages", messageRoutes);
 app.use("/api/team", teamRoutes);
+app.use("/api/payments", paymentRoutes);
 
 if (!process.env.JWT_SECRET) {
   throw new Error("JWT_SECRET is missing");
@@ -65,6 +70,7 @@ await connectDB();
 
 await Room.init();
 await User.init();
+await Payment.init();
 
 const server = app.listen(PORT, "127.0.0.1", () => {
   console.log("Backend started successfully");
