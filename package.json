@@ -4,16 +4,18 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-  "dev": "concurrently -k \"npm:dev:client\" \"npm:dev:server\" \"npm:dev:backend\" \"npm:dev:ml\"",
-  "dev:client": "vite",
-  "dev:server": "node server/gemini.js",
-  "dev:backend": "node server/app.js",
-  "dev:ml": "ml\\.venv\\Scripts\\python.exe -m uvicorn main:app --app-dir ml --host 127.0.0.1 --port 8000",
-  "build": "vite build",
-  "preview": "vite preview"
-},
+    "dev": "concurrently -k \"npm:dev:client\" \"npm:dev:server\" \"npm:dev:backend\" \"npm:dev:ml\"",
+    "dev:client": "vite",
+    "dev:server": "node server/gemini.js",
+    "dev:backend": "node server/app.js",
+    "dev:ml": "ml\\.venv\\Scripts\\python.exe -m uvicorn main:app --app-dir ml --host 127.0.0.1 --port 8000",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
   "dependencies": {
     "@google/genai": "^3.6.1",
+    "@react-three/drei": "^9.122.0",
+    "@react-three/fiber": "^8.18.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
@@ -27,7 +29,8 @@
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.26.0",
     "recharts": "^2.12.7",
-    "stripe": "^23.2.0"
+    "stripe": "^23.2.0",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",

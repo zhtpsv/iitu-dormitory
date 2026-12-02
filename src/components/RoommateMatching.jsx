@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../services/api.js";
+import RoommateAnimation from "../components/RoommateAnimation.jsx";
 
 const defaultPreferences = {
   sleep: "Flexible",
@@ -7,8 +8,25 @@ const defaultPreferences = {
   noise: 3,
   guests: 3,
   smoking: "No",
+  study: "",
+  personal_space: "",
   active: false
 };
+
+const STUDY_OPTIONS = [
+  "Morning",
+  "Afternoon",
+  "Evening",
+  "Flexible"
+];
+
+const SLEEP_OPTIONS = [
+  "Early bird",
+  "Night owl",
+  "Flexible"
+];
+
+const SMOKING_OPTIONS = ["No", "Yes"];
 
 export default function RoommateMatching() {
   const [preferences, setPreferences] =
@@ -17,9 +35,12 @@ export default function RoommateMatching() {
   const [matches, setMatches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [matching, setMatching] = useState(false);
+  const [matchingError, setMatchingError] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [searched, setSearched] = useState(false);
+  const [needsUpdate, setNeedsUpdate] = useState(false);
 
   useEffect(() => {
     loadPreferences();
@@ -33,14 +54,30 @@ export default function RoommateMatching() {
       const data = await api("/roommates/me");
 
       if (data) {
+        const validStudy =
+          STUDY_OPTIONS.includes(data.study);
+
+        const validPersonalSpace =
+          Number.isInteger(data.personal_space) &&
+          data.personal_space >= 1 &&
+          data.personal_space <= 5;
+
         setPreferences({
           sleep: data.sleep,
           clean: data.clean,
           noise: data.noise,
           guests: data.guests,
           smoking: data.smoking,
-          active: data.active
+          study: validStudy ? data.study : "",
+          personal_space: validPersonalSpace
+            ? data.personal_space
+            : "",
+          active: data.active === true
         });
+
+        setNeedsUpdate(
+          !validStudy || !validPersonalSpace
+        );
       }
     } catch (err) {
       setError(err.message);
@@ -57,8 +94,39 @@ export default function RoommateMatching() {
 
     setMatches([]);
     setSearched(false);
+    setMatchingError(false);
     setSuccess("");
     setError("");
+  }
+
+  function validatePreferences() {
+    const validSleep =
+      SLEEP_OPTIONS.includes(preferences.sleep);
+
+    const validSmoking =
+      SMOKING_OPTIONS.includes(preferences.smoking);
+
+    const validStudy =
+      STUDY_OPTIONS.includes(preferences.study);
+
+    const validNumbers = [
+      preferences.clean,
+      preferences.noise,
+      preferences.guests,
+      preferences.personal_space
+    ].every(
+      value =>
+        Number.isInteger(value) &&
+        value >= 1 &&
+        value <= 5
+    );
+
+    return (
+      validSleep &&
+      validSmoking &&
+      validStudy &&
+      validNumbers
+    );
   }
 
   async function savePreferences(event) {
@@ -66,11 +134,22 @@ export default function RoommateMatching() {
 
     if (busy) return;
 
+    if (!validatePreferences()) {
+      setError(
+        "Please complete all seven preference parameters."
+      );
+
+      return;
+    }
+
     setBusy(true);
     setError("");
     setSuccess("");
     setMatches([]);
     setSearched(false);
+    setMatchingError(false);
+
+    let searchStarted = false;
 
     try {
       await api("/roommates/me", {
@@ -78,19 +157,36 @@ export default function RoommateMatching() {
         body: preferences
       });
 
+      setNeedsUpdate(false);
       setSuccess("Preferences saved successfully");
 
       if (preferences.active) {
+        searchStarted = true;
+        setMatching(true);
+
         const data = await api("/roommates/matches");
 
-        setMatches(data);
+        if (!Array.isArray(data)) {
+          throw new Error("Invalid matching response");
+        }
+
+        const sortedMatches = [...data].sort(
+          (a, b) => b.matchScore - a.matchScore
+        );
+
+        setMatches(sortedMatches);
         setSearched(true);
       } else {
         setSuccess("Roommate matching is disabled");
       }
     } catch (err) {
       setError(err.message);
+
+      if (searchStarted) {
+        setMatchingError(true);
+      }
     } finally {
+      setMatching(false);
       setBusy(false);
     }
   }
@@ -100,6 +196,9 @@ export default function RoommateMatching() {
     if (score >= 50) return "#a97816";
     return "#b33a3a";
   }
+
+  const bestMatch =
+    matches.length > 0 ? matches[0] : null;
 
   const sliders = [
     {
@@ -135,9 +234,14 @@ export default function RoommateMatching() {
     <div className="workspace-card workspace-wide">
       <h2>Roommate Matching</h2>
 
-      <p style={{ color: "#64746b", lineHeight: 1.6 }}>
+      <p
+        style={{
+          color: "#64746b",
+          lineHeight: 1.6
+        }}
+      >
         Find compatible roommates based on your lifestyle
-        and personal preferences.
+        and seven personal preference parameters.
       </p>
 
       <div
@@ -152,13 +256,40 @@ export default function RoommateMatching() {
           marginBottom: 20
         }}
       >
-        ML-powered recommendations
+        ML-powered recommendations · 7 parameters
       </div>
+
+      {needsUpdate && (
+        <div
+          role="status"
+          style={{
+            background: "#fff7e5",
+            color: "#805b12",
+            padding: 16,
+            borderRadius: 10,
+            marginBottom: 20,
+            lineHeight: 1.6
+          }}
+        >
+          <strong>Update your preferences</strong>
+
+          <p style={{ margin: "6px 0 0" }}>
+            Roommate matching has been upgraded.
+            Please complete your study schedule and
+            personal space preferences.
+          </p>
+        </div>
+      )}
 
       <form onSubmit={savePreferences}>
         <fieldset
           disabled={busy}
-          style={{ border: 0, padding: 0, margin: 0 }}
+          style={{
+            border: 0,
+            padding: 0,
+            margin: 0,
+            minWidth: 0
+          }}
         >
           <div
             style={{
@@ -179,18 +310,16 @@ export default function RoommateMatching() {
                 onChange={e =>
                   update("sleep", e.target.value)
                 }
+                required
               >
-                <option value="Early bird">
-                  Early bird
-                </option>
-
-                <option value="Night owl">
-                  Night owl
-                </option>
-
-                <option value="Flexible">
-                  Flexible
-                </option>
+                {SLEEP_OPTIONS.map(option => (
+                  <option
+                    key={option}
+                    value={option}
+                  >
+                    {option}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -205,9 +334,44 @@ export default function RoommateMatching() {
                 onChange={e =>
                   update("smoking", e.target.value)
                 }
+                required
               >
-                <option value="No">No</option>
-                <option value="Yes">Yes</option>
+                {SMOKING_OPTIONS.map(option => (
+                  <option
+                    key={option}
+                    value={option}
+                  >
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label htmlFor="rm-study">
+                Study schedule
+              </label>
+
+              <select
+                id="rm-study"
+                value={preferences.study}
+                onChange={e =>
+                  update("study", e.target.value)
+                }
+                required
+              >
+                <option value="" disabled>
+                  Select study schedule
+                </option>
+
+                {STUDY_OPTIONS.map(option => (
+                  <option
+                    key={option}
+                    value={option}
+                  >
+                    {option}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -266,6 +430,97 @@ export default function RoommateMatching() {
             </div>
           ))}
 
+          <div
+            className="field"
+            style={{ marginTop: 20 }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center"
+              }}
+            >
+              <span style={{ fontWeight: 500 }}>
+                Personal space
+              </span>
+
+              <strong style={{ color: "#246f51" }}>
+                {preferences.personal_space === ""
+                  ? "Not selected"
+                  : `${preferences.personal_space}/5`}
+              </strong>
+            </div>
+
+            <p
+              style={{
+                color: "#64746b",
+                fontSize: 13,
+                margin: "6px 0 12px"
+              }}
+            >
+              How important is privacy and personal
+              space to you?
+            </p>
+
+            <div
+              role="group"
+              aria-label="Personal space preference"
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(5, 1fr)",
+                gap: 10
+              }}
+            >
+              {[1, 2, 3, 4, 5].map(value => {
+                const selected =
+                  preferences.personal_space === value;
+
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={selected}
+                    aria-label={`Personal space ${value} out of 5`}
+                    onClick={() =>
+                      update("personal_space", value)
+                    }
+                    style={{
+                      padding: "12px 4px",
+                      borderRadius: 9,
+                      border: selected
+                        ? "1px solid #246f51"
+                        : "1px solid #dce8e0",
+                      background: selected
+                        ? "#246f51"
+                        : "#f3f7f5",
+                      color: selected
+                        ? "#ffffff"
+                        : "#246f51",
+                      fontWeight: 600,
+                      cursor: "pointer"
+                    }}
+                  >
+                    {value}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                color: "#64746b",
+                fontSize: 12,
+                marginTop: 8
+              }}
+            >
+              <span>Low need for privacy</span>
+              <span>High need for privacy</span>
+            </div>
+          </div>
+
           <label
             style={{
               display: "flex",
@@ -286,14 +541,12 @@ export default function RoommateMatching() {
               }
               style={{ accentColor: "#246f51" }}
             />
-
             <span>
               Participate in roommate matching and allow
               other participating students to see my name
               and lifestyle preferences.
             </span>
           </label>
-
           <button
             className="workspace-primary"
             type="submit"
@@ -303,15 +556,16 @@ export default function RoommateMatching() {
               cursor: busy ? "wait" : "pointer"
             }}
           >
-            {busy
-              ? "Processing..."
-              : preferences.active
-                ? "Save and find roommates"
-                : "Save preferences"}
+            {matching
+              ? "Finding roommates..."
+              : busy
+                ? "Saving preferences..."
+                : preferences.active
+                  ? "Save and find roommates"
+                  : "Save preferences"}
           </button>
         </fieldset>
       </form>
-
       {error && (
         <div
           className="error"
@@ -321,7 +575,6 @@ export default function RoommateMatching() {
           {error}
         </div>
       )}
-
       {success && (
         <p
           role="status"
@@ -332,6 +585,17 @@ export default function RoommateMatching() {
         >
           {success}
         </p>
+      )}
+
+      {preferences.active && (
+        <RoommateAnimation
+          active={matching}
+          score={bestMatch?.matchScore ?? null}
+          name={bestMatch?.name ?? ""}
+          level={bestMatch?.compatibilityLevel ?? ""}
+          searched={searched}
+          error={matchingError}
+        />
       )}
 
       {searched && preferences.active && (
@@ -350,8 +614,9 @@ export default function RoommateMatching() {
 
           {matches.length === 0 && (
             <p>
-              No participating students found yet.
-              Please check again later.
+              No participating students with complete
+              preferences found yet. Please check again
+              later.
             </p>
           )}
 
@@ -422,7 +687,8 @@ export default function RoommateMatching() {
                     background: getScoreColor(
                       match.matchScore
                     ),
-                    borderRadius: 10
+                    borderRadius: 10,
+                    transition: "width 0.5s ease"
                   }}
                 />
               </div>
@@ -460,11 +726,43 @@ export default function RoommateMatching() {
                   <small>Smoking</small>
                   <p>{match.smoking}</p>
                 </div>
+
+                <div>
+                  <small>Study schedule</small>
+                  <p>{match.study}</p>
+                </div>
+
+                <div>
+                  <small>Personal space</small>
+                  <p>{match.personal_space}/5</p>
+                </div>
               </div>
 
-              <small style={{ color: "#64746b" }}>
-                ML model: {match.model}
-              </small>
+              <div
+                style={{
+                  background: "#f3f7f5",
+                  padding: "10px 12px",
+                  borderRadius: 8,
+                  marginTop: 12,
+                  fontSize: 12,
+                  color: "#64746b",
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: 12
+                }}
+              >
+                <span>
+                  ML model: {match.model}
+                </span>
+
+                <span>
+                  Features: {match.numberOfFeatures}
+                </span>
+
+                <span>
+                  Dataset: {match.datasetType}
+                </span>
+              </div>
             </div>
           ))}
         </div>
@@ -478,11 +776,10 @@ export default function RoommateMatching() {
           marginTop: 24
         }}
       >
-        Compatibility scores are experimental estimates
-        generated by a machine learning model trained on
-        synthetic data. Recommendations do not guarantee
-        successful cohabitation or automatic room
-        assignment.
+        Compatibility scores are predictions generated
+        by a machine learning model trained on synthetic
+        data. They are recommendations and do not guarantee
+        successful roommate relationships.
       </p>
     </div>
   );

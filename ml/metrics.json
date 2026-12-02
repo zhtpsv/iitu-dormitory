@@ -1,20 +1,35 @@
 {
     "dataset_type": "synthetic",
-    "dataset_size": 2000,
-    "training_size": 1645,
-    "testing_size": 355,
+    "dataset_size": 10000,
+    "number_of_features": 7,
+    "features": [
+        "sleep_mismatch",
+        "clean_difference",
+        "noise_difference",
+        "guests_difference",
+        "smoking_mismatch",
+        "study_mismatch",
+        "personal_space_difference"
+    ],
+    "training_size": 8015,
+    "testing_size": 1985,
+    "unique_feature_groups": 3042,
+    "training_groups": 2433,
+    "testing_groups": 609,
+    "train_test_group_overlap": 0,
+    "cross_validation_folds": 5,
     "selected_model": "Linear Regression",
     "results": {
         "Linear Regression": {
-            "CV_RMSE": 3.3445
+            "CV_RMSE": 3.4216
         },
         "Random Forest": {
-            "CV_RMSE": 6.4121
+            "CV_RMSE": 3.747
         }
     },
     "test_metrics": {
-        "MAE": 2.6333,
-        "RMSE": 3.3878,
-        "R2": 0.9749
+        "MAE": 2.6876,
+        "RMSE": 3.3898,
+        "R2": 0.9624
     }
 }

@@ -1,3 +1,4 @@
+
 from pathlib import Path
 
 import json
@@ -17,35 +18,90 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import (
     mean_absolute_error,
     mean_squared_error,
-    r2_score
+    r2_score,
+    make_scorer
 )
 
 BASE_DIR = Path(__file__).resolve().parent
 
-# Load dataset
-df = pd.read_csv(BASE_DIR / "dataset.csv")
+RANDOM_STATE = 42
+
+
+
+df = pd.read_csv(
+    BASE_DIR / "dataset.csv"
+)
 
 FEATURES = [
     "sleep_mismatch",
     "clean_difference",
     "noise_difference",
     "guests_difference",
-    "smoking_mismatch"
+    "smoking_mismatch",
+    "study_mismatch",
+    "personal_space_difference"
 ]
 
 TARGET = "compatibility_score"
 
+
+required_columns = FEATURES + [TARGET]
+
+missing_columns = [
+    column
+    for column in required_columns
+    if column not in df.columns
+]
+
+if missing_columns:
+    raise ValueError(
+        f"Missing columns: {missing_columns}"
+    )
+
+if df[required_columns].isnull().any().any():
+    raise ValueError(
+        "Dataset contains missing values"
+    )
+
+if not np.isfinite(
+    df[required_columns].to_numpy(dtype=float)
+).all():
+    raise ValueError(
+        "Dataset contains non-finite values"
+    )
+
+if not df[TARGET].between(0, 100).all():
+    raise ValueError(
+        "Invalid compatibility scores"
+    )
+
+for feature in FEATURES:
+
+    allowed = (
+        [0, 1]
+        if feature.endswith("_mismatch")
+        else [0, 1, 2, 3, 4]
+    )
+
+    if not df[feature].isin(allowed).all():
+        raise ValueError(
+            f"Invalid feature values: {feature}"
+        )
+
 X = df[FEATURES]
 y = df[TARGET]
 
-# Group identical feature combinations
-groups = X.astype(str).agg("|".join, axis=1)
 
-# Split dataset
+groups = X.astype(str).agg(
+    "|".join,
+    axis=1
+)
+
+
 splitter = GroupShuffleSplit(
     n_splits=1,
     test_size=0.2,
-    random_state=42
+    random_state=RANDOM_STATE
 )
 
 train_indices, test_indices = next(
@@ -59,8 +115,20 @@ y_train = y.iloc[train_indices]
 y_test = y.iloc[test_indices]
 
 groups_train = groups.iloc[train_indices]
+groups_test = groups.iloc[test_indices]
 
-# Define ML models
+
+
+group_overlap = len(
+    set(groups_train) & set(groups_test)
+)
+
+if group_overlap != 0:
+    raise RuntimeError(
+        "Data leakage detected"
+    )
+
+
 models = {
     "Linear Regression": LinearRegression(),
 
@@ -68,10 +136,33 @@ models = {
         n_estimators=200,
         max_depth=12,
         min_samples_leaf=2,
-        random_state=42,
+        random_state=RANDOM_STATE,
         n_jobs=-1
     )
 }
+
+def compatibility_rmse(y_true, y_pred):
+
+    y_pred = np.clip(
+        y_pred,
+        0,
+        100
+    )
+
+    return float(
+        np.sqrt(
+            mean_squared_error(y_true, y_pred)
+        )
+    )
+
+
+rmse_scorer = make_scorer(
+    compatibility_rmse,
+    greater_is_better=False
+)
+
+
+cv = GroupKFold(n_splits=5)
 
 results = {}
 
@@ -79,18 +170,32 @@ best_model = None
 best_model_name = None
 best_rmse = float("inf")
 
-cv = GroupKFold(n_splits=5)
+print("=" * 60)
+print("IITU ROOMMATE COMPATIBILITY ML")
+print("=" * 60)
 
-print("=" * 50)
-print("ROOMMATE COMPATIBILITY ML")
-print("=" * 50)
-
+print("Dataset type: Synthetic")
 print("Dataset size:", len(df))
+print("Number of features:", len(FEATURES))
 print("Training records:", len(X_train))
 print("Testing records:", len(X_test))
+print("Unique feature groups:", groups.nunique())
+print("Training groups:", groups_train.nunique())
+print("Testing groups:", groups_test.nunique())
+print("Train/test group overlap:", group_overlap)
 
-# Compare models using cross-validation
+print("\nINPUT FEATURES")
+
+for index, feature in enumerate(
+    FEATURES,
+    start=1
+):
+    print(f"{index}. {feature}")
+
+
 for name, model in models.items():
+
+    print("\nTraining:", name)
 
     cv_scores = cross_val_score(
         model,
@@ -98,17 +203,22 @@ for name, model in models.items():
         y_train,
         groups=groups_train,
         cv=cv,
-        scoring="neg_root_mean_squared_error"
+        scoring=rmse_scorer,
+        error_score="raise"
     )
 
-    cv_rmse = float(-cv_scores.mean())
+    cv_rmse = float(
+        -cv_scores.mean()
+    )
 
     results[name] = {
         "CV_RMSE": round(cv_rmse, 4)
     }
 
-    print("\n" + name)
-    print("Cross-validation RMSE:", round(cv_rmse, 4))
+    print(
+        "Cross-validation RMSE:",
+        round(cv_rmse, 4)
+    )
 
     if cv_rmse < best_rmse:
 
@@ -116,21 +226,39 @@ for name, model in models.items():
         best_model = model
         best_model_name = name
 
-# Train selected model
-best_model.fit(X_train, y_train)
 
-# Evaluate on independent test data
-predictions = best_model.predict(X_test)
-
-predictions = np.clip(predictions, 0, 100)
-
-mae = mean_absolute_error(y_test, predictions)
-
-rmse = np.sqrt(
-    mean_squared_error(y_test, predictions)
+best_model.fit(
+    X_train,
+    y_train
 )
 
-r2 = r2_score(y_test, predictions)
+
+predictions = best_model.predict(
+    X_test
+)
+
+predictions = np.clip(
+    predictions,
+    0,
+    100
+)
+
+mae = mean_absolute_error(
+    y_test,
+    predictions
+)
+
+rmse = np.sqrt(
+    mean_squared_error(
+        y_test,
+        predictions
+    )
+)
+
+r2 = r2_score(
+    y_test,
+    predictions
+)
 
 test_metrics = {
     "MAE": round(float(mae), 4),
@@ -138,7 +266,7 @@ test_metrics = {
     "R2": round(float(r2), 4)
 }
 
-# Save trained model
+
 joblib.dump(
     {
         "model": best_model,
@@ -148,14 +276,40 @@ joblib.dump(
     BASE_DIR / "model.pkl"
 )
 
-# Save evaluation results
+
 metrics = {
     "dataset_type": "synthetic",
+
     "dataset_size": len(df),
+
+    "number_of_features": len(FEATURES),
+
+    "features": FEATURES,
+
     "training_size": len(X_train),
+
     "testing_size": len(X_test),
+
+    "unique_feature_groups": int(
+        groups.nunique()
+    ),
+
+    "training_groups": int(
+        groups_train.nunique()
+    ),
+
+    "testing_groups": int(
+        groups_test.nunique()
+    ),
+
+    "train_test_group_overlap": group_overlap,
+
+    "cross_validation_folds": 5,
+
     "selected_model": best_model_name,
+
     "results": results,
+
     "test_metrics": test_metrics
 }
 
@@ -165,33 +319,71 @@ with open(
     encoding="utf-8"
 ) as file:
 
-    json.dump(metrics, file, indent=4)
+    json.dump(
+        metrics,
+        file,
+        indent=4
+    )
 
-# Example prediction
-test_case = pd.DataFrame(
-    [[0, 1, 1, 0, 0]],
-    columns=FEATURES
-)
 
-prediction = best_model.predict(test_case)[0]
+test_cases = {
+    "Perfect match": [
+        0, 0, 0, 0, 0, 0, 0
+    ],
 
-prediction = round(
-    float(np.clip(prediction, 0, 100)),
-    2
-)
+    "Minor differences": [
+        0, 1, 1, 0, 0, 0, 1
+    ],
 
-print("\n" + "=" * 50)
+    "Different study schedule": [
+        0, 0, 0, 0, 0, 1, 0
+    ],
+
+    "Different personal space needs": [
+        0, 0, 0, 0, 0, 0, 4
+    ],
+
+    "Smoking mismatch": [
+        0, 0, 0, 0, 1, 0, 0
+    ],
+
+    "Maximum differences": [
+        1, 4, 4, 4, 1, 1, 4
+    ]
+}
+
+
+print("\n" + "=" * 60)
 
 print("BEST MODEL:", best_model_name)
 
 print("\nFINAL TEST RESULTS")
+
 print("MAE:", round(mae, 4))
 print("RMSE:", round(rmse, 4))
 print("R2:", round(r2, 4))
 
-print("\nTest compatibility score:", prediction)
+print("\nEXAMPLE PREDICTIONS")
 
-print("Model saved: model.pkl")
+for name, values in test_cases.items():
+
+    input_data = pd.DataFrame(
+        [values],
+        columns=FEATURES
+    )
+
+    prediction = best_model.predict(
+        input_data
+    )[0]
+
+    score = round(
+        float(np.clip(prediction, 0, 100)),
+        2
+    )
+
+    print(f"{name}: {score}%")
+
+print("\nModel saved: model.pkl")
 print("Metrics saved: metrics.json")
 
-print("=" * 50)
+print("=" * 60)
