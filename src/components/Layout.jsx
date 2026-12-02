@@ -1,6 +1,5 @@
-
-import React, { useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, Link } from "react-router-dom";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import { api } from "../services/api.js";
 
 import {
@@ -100,6 +99,31 @@ export default function Layout({ onLogout, role }) {
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [notificationError, setNotificationError] = useState("");
   const panelRef = useRef(null);
+  const location = useLocation();
+  const contentRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const page = contentRef.current;
+
+    if (
+      !page ||
+      typeof page.animate !== "function" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const animation = page.animate(
+      [{ opacity: 0.5 }, { opacity: 1 }],
+      {
+        duration: 350,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+      }
+    );
+
+    return () => animation.cancel();
+  }, [location.pathname]);
+
 
   const loadNotifications = async () => {
     try {
@@ -347,7 +371,7 @@ export default function Layout({ onLogout, role }) {
           </div>
         </header>
 
-        <div className="content">
+        <div className="content" ref={contentRef}>
           <Outlet />
         </div>
       </div>
