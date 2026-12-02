@@ -468,8 +468,8 @@ Status reflects the latest reported local development results, not an independen
 
 | GitHub | Project |
 | --- | --- |
-| [@zhtpsv](https://github.com/zhtpsv) | TIRKEL.KZ |
-| [@smwobt36](https://github.com/smwobt36) | TIRKEL.KZ |
+| [@zhtpsv](https://github.com/zhtpsv) | IITU |
+| [@smwobt36](https://github.com/smwobt36) | IITU |
 
 ---
 
