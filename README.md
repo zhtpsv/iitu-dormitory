@@ -469,6 +469,7 @@ Status reflects the latest reported local development results, not an independen
 | GitHub | Project |
 | --- | --- |
 | [@zhtpsv](https://github.com/zhtpsv) | IITU |
+| [@lnzhiiboo](https://github.com/lnzhiiboo) | IITU |
 | [@smwobt36](https://github.com/smwobt36) | IITU |
 
 ---
